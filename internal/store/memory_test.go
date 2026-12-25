@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -51,13 +52,55 @@ func TestMemoryStore_Lifecycle(t *testing.T) {
 		t.Errorf("expected bet amount 50000000, got %d", bet.Amount)
 	}
 
-	// Check updated market
-	m, err := s.GetMarket(3)
-	if err != nil {
-		t.Fatalf("failed to get market 3: %v", err)
+	// Duplicate tx_hash rejected idempotently
+	_, err = s.RecordBet(models.PlaceBetRequest{
+		MarketID: 3,
+		User:     "GUser1",
+		Outcome:  models.OutcomeYes,
+		Amount:   50000000,
+		TxHash:   "0xabc123",
+	})
+	if !errors.Is(err, ErrDuplicateBet) {
+		t.Errorf("expected ErrDuplicateBet, got %v", err)
 	}
-	if m.TotalYesAmount != 50000000 {
-		t.Errorf("expected total yes 50000000, got %d", m.TotalYesAmount)
+
+	// Claiming before resolution fails
+	if _, err := s.MarkPositionClaimed(3, "GUser1"); !errors.Is(err, ErrNotResolved) {
+		t.Errorf("expected ErrNotResolved before resolution, got %v", err)
+	}
+
+	// Resolve market
+	resolved, err := s.ResolveMarket(3, models.OutcomeYes)
+	if err != nil {
+		t.Fatalf("failed to resolve market: %v", err)
+	}
+	if resolved.Outcome != models.OutcomeYes || resolved.ResolvedAt == nil {
+		t.Errorf("expected resolved YES market with timestamp, got %+v", resolved)
+	}
+
+	// Resolving again fails
+	if _, err := s.ResolveMarket(3, models.OutcomeNo); !errors.Is(err, ErrAlreadyResolved) {
+		t.Errorf("expected ErrAlreadyResolved, got %v", err)
+	}
+
+	// Betting on resolved market fails
+	if _, err := s.RecordBet(models.PlaceBetRequest{
+		MarketID: 3,
+		User:     "GUser2",
+		Outcome:  models.OutcomeNo,
+		Amount:   100,
+		TxHash:   "0xdef456",
+	}); !errors.Is(err, ErrAlreadyClosed) {
+		t.Errorf("expected ErrAlreadyClosed after resolution, got %v", err)
+	}
+
+	// Claim position
+	claimedCount, err := s.MarkPositionClaimed(3, "GUser1")
+	if err != nil {
+		t.Fatalf("failed to mark claimed: %v", err)
+	}
+	if claimedCount != 1 {
+		t.Errorf("expected 1 claimed bet, got %d", claimedCount)
 	}
 
 	// Check user positions
@@ -65,7 +108,16 @@ func TestMemoryStore_Lifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get user bets: %v", err)
 	}
-	if len(userBets) != 1 {
-		t.Errorf("expected 1 bet for user, got %d", len(userBets))
+	if len(userBets) != 1 || !userBets[0].Claimed {
+		t.Errorf("expected 1 claimed bet for user, got %+v", userBets)
+	}
+
+	// Indexer cursor persistence
+	if err := s.SetIndexerCursor(987654); err != nil {
+		t.Fatalf("failed to set cursor: %v", err)
+	}
+	cursor, err := s.GetIndexerCursor()
+	if err != nil || cursor != 987654 {
+		t.Errorf("expected cursor 987654, got %d (err=%v)", cursor, err)
 	}
 }

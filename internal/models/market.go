@@ -38,6 +38,7 @@ type Bet struct {
 }
 
 type CreateMarketRequest struct {
+	ID          uint64 `json:"id,omitempty"`
 	Creator     string `json:"creator"`
 	Resolver    string `json:"resolver"`
 	Title       string `json:"title"`
@@ -52,4 +53,25 @@ type PlaceBetRequest struct {
 	Outcome  Outcome `json:"outcome"`
 	Amount   int64   `json:"amount"`
 	TxHash   string  `json:"tx_hash"`
+}
+
+type ResolveMarketRequest struct {
+	Caller  string  `json:"caller"`
+	Outcome Outcome `json:"outcome"`
+	TxHash  string  `json:"tx_hash,omitempty"`
+}
+
+type ClaimPositionRequest struct {
+	MarketID uint64 `json:"market_id"`
+	User     string `json:"user"`
+	TxHash   string `json:"tx_hash,omitempty"`
+}
+
+type IndexerStatus struct {
+	Enabled       bool       `json:"enabled"`
+	ContractID    string     `json:"contract_id,omitempty"`
+	LastLedger    uint64     `json:"last_ledger"`
+	EventsIndexed uint64     `json:"events_indexed"`
+	LastSyncAt    *time.Time `json:"last_sync_at,omitempty"`
+	LastError     string     `json:"last_error,omitempty"`
 }

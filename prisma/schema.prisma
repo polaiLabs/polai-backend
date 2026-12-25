@@ -18,11 +18,11 @@ model Market {
   description    String
   category       String
   deadline       DateTime
-  totalYesAmount BigInt    @default(0)
-  totalNoAmount  BigInt    @default(0)
+  totalYesAmount BigInt    @default(0) @map("total_yes_amount")
+  totalNoAmount  BigInt    @default(0) @map("total_no_amount")
   outcome        String    @default("PENDING") // PENDING, YES, NO, INVALID
-  resolvedAt     DateTime?
-  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime? @map("resolved_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
 
   bets           Bet[]
 
@@ -32,16 +32,24 @@ model Market {
 model Bet {
   id        String   @id // Transaction hash
   marketId  Int      @map("market_id")
-  user      String
+  user      String   @map("user_address")
   outcome   String   // YES, NO
   amount    BigInt
   txHash    String   @map("tx_hash")
   claimed   Boolean  @default(false)
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
 
   market    Market   @relation(fields: [marketId], references: [id], onDelete: Cascade)
 
   @@index([user])
   @@index([marketId])
   @@map("bets")
+}
+
+model SyncState {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @map("updated_at")
+
+  @@map("sync_state")
 }
