@@ -21,5 +21,11 @@ services:
         value: TESTNET
       - key: SOROBAN_RPC_URL
         value: https://soroban-testnet.stellar.org
+      - key: CONTRACT_ID
+        value: CCK3DKDEZLS3LN2ROMBWSMTQKZTB7WADUWFYRGH4HYONVRFPMBOYYSDO
+      - key: ADMIN_ADDRESS
+        value: GCBC42NQP56ZHPWYFR3GRET2B4ATHMK3UJPVP7ETVHJ73XFJVNEB24PM
+      - key: INDEXER_POLL_INTERVAL
+        value: 5s
       - key: ALLOWED_ORIGINS
         value: "*"
