@@ -1,29 +1,30 @@
-# Contributing to Polai Backend
+# Contributing to Polai Backend (Stellar Soroban Indexer & API)
 
-Thank you for your interest in contributing to **Polai**! This repository powers the indexing, caching, and REST API layer for the Polai Prediction Market.
+Thank you for contributing to **Polai on Stellar**! This Go service powers real-time Soroban RPC event indexing, Stellar StrKey & transaction verification, and REST APIs for the Polai Prediction Market on Stellar.
 
-## Getting Started
+## Prerequisites
+- [Go](https://go.dev/doc/install) (v1.23+)
 
-### Prerequisites
-- [Go](https://go.dev/doc/install) (v1.22+)
-
-### Local Development & Testing
+## Local Development & Testing
 ```bash
-# Clone the repository
-git clone https://github.com/polaiLabs/backend.git
-cd backend
+# Clone the repository (default branch: dev)
+git clone https://github.com/polaiLabs/polai-backend.git
+cd polai-backend
 
-# Run tests
-go test -v ./...
+# Verify formatting, static analysis, and race-tested unit tests
+gofmt -d .
+go vet ./...
+go test -v -race ./...
 
-# Start server locally
+# Start locally with live Stellar Testnet Soroban indexing
+cp .env.example .env
 go run cmd/server/main.go
 ```
 
-## Drips Wave Contributions
-We welcome contributors from the **Drips Wave** program!
+## Pull Request & Stellar Wave Guidelines
+We welcome contributors through the **Drips Wave (Stellar Wave)** program:
 
-- Look for issues tagged with `Stellar Wave`.
-- Apply to issues via the Drips Wave portal before opening a PR.
-- Write unit tests for new store methods or handlers.
-- Verify code formatting with `go fmt ./...`.
+- Target all Pull Requests against the **`dev`** branch.
+- Browse open issues tagged with **`Stellar Wave`** or **`good first issue`**.
+- Validate all Stellar addresses (`G...`/`C...` StrKey + CRC16-XMODEM) and Soroban XDR event payloads with unit tests.
+- Ensure `gofmt -d .`, `go vet ./...`, and `go test -v -race ./...` pass cleanly before requesting review.
