@@ -5,45 +5,50 @@ import (
 	"testing"
 	"time"
 
-	"github.com/polai/backend/internal/models"
+	"github.com/polaiLabs/polai-backend/internal/models"
 )
 
 func TestMemoryStore_Lifecycle(t *testing.T) {
 	s := NewMemoryStore()
 
-	// Initial seeds
+	// Initial Stellar ecosystem seeds
 	markets, err := s.ListMarkets("")
 	if err != nil {
 		t.Fatalf("failed to list markets: %v", err)
 	}
-	if len(markets) != 2 {
-		t.Fatalf("expected 2 seed markets, got %d", len(markets))
+	if len(markets) != 4 {
+		t.Fatalf("expected 4 Stellar seed markets, got %d", len(markets))
 	}
 
-	// Create new market
+	const creator = "GCBC42NQP56ZHPWYFR3GRET2B4ATHMK3UJPVP7ETVHJ73XFJVNEB24PM"
+	const user1 = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+	const tx1 = "1111111111111111111111111111111111111111111111111111111111111111"
+	const tx2 = "2222222222222222222222222222222222222222222222222222222222222222"
+
+	// Create new Stellar market
 	newMkt, err := s.CreateMarket(models.CreateMarketRequest{
-		Creator:     "GCreator",
-		Resolver:    "GResolver",
-		Title:       "Will Soroban TVL cross 100M?",
-		Description: "TVL metric test",
-		Category:    "Crypto",
+		Creator:     creator,
+		Resolver:    creator,
+		Title:       "Will Soroban DeFi TVL cross $500M?",
+		Description: "Stellar Soroban ecosystem TVL metric",
+		Category:    "Soroban DeFi",
 		Deadline:    time.Now().Add(24 * time.Hour).Unix(),
 	})
 	if err != nil {
 		t.Fatalf("failed to create market: %v", err)
 	}
 
-	if newMkt.ID != 3 {
-		t.Errorf("expected new market ID 3, got %d", newMkt.ID)
+	if newMkt.ID != 5 {
+		t.Errorf("expected new market ID 5, got %d", newMkt.ID)
 	}
 
 	// Place Bet
 	bet, err := s.RecordBet(models.PlaceBetRequest{
-		MarketID: 3,
-		User:     "GUser1",
+		MarketID: 5,
+		User:     user1,
 		Outcome:  models.OutcomeYes,
 		Amount:   50000000,
-		TxHash:   "0xabc123",
+		TxHash:   tx1,
 	})
 	if err != nil {
 		t.Fatalf("failed to record bet: %v", err)
@@ -54,23 +59,23 @@ func TestMemoryStore_Lifecycle(t *testing.T) {
 
 	// Duplicate tx_hash rejected idempotently
 	_, err = s.RecordBet(models.PlaceBetRequest{
-		MarketID: 3,
-		User:     "GUser1",
+		MarketID: 5,
+		User:     user1,
 		Outcome:  models.OutcomeYes,
 		Amount:   50000000,
-		TxHash:   "0xabc123",
+		TxHash:   tx1,
 	})
 	if !errors.Is(err, ErrDuplicateBet) {
 		t.Errorf("expected ErrDuplicateBet, got %v", err)
 	}
 
 	// Claiming before resolution fails
-	if _, err := s.MarkPositionClaimed(3, "GUser1"); !errors.Is(err, ErrNotResolved) {
+	if _, err := s.MarkPositionClaimed(5, user1); !errors.Is(err, ErrNotResolved) {
 		t.Errorf("expected ErrNotResolved before resolution, got %v", err)
 	}
 
 	// Resolve market
-	resolved, err := s.ResolveMarket(3, models.OutcomeYes)
+	resolved, err := s.ResolveMarket(5, models.OutcomeYes)
 	if err != nil {
 		t.Fatalf("failed to resolve market: %v", err)
 	}
@@ -79,23 +84,23 @@ func TestMemoryStore_Lifecycle(t *testing.T) {
 	}
 
 	// Resolving again fails
-	if _, err := s.ResolveMarket(3, models.OutcomeNo); !errors.Is(err, ErrAlreadyResolved) {
+	if _, err := s.ResolveMarket(5, models.OutcomeNo); !errors.Is(err, ErrAlreadyResolved) {
 		t.Errorf("expected ErrAlreadyResolved, got %v", err)
 	}
 
 	// Betting on resolved market fails
 	if _, err := s.RecordBet(models.PlaceBetRequest{
-		MarketID: 3,
-		User:     "GUser2",
+		MarketID: 5,
+		User:     creator,
 		Outcome:  models.OutcomeNo,
 		Amount:   100,
-		TxHash:   "0xdef456",
+		TxHash:   tx2,
 	}); !errors.Is(err, ErrAlreadyClosed) {
 		t.Errorf("expected ErrAlreadyClosed after resolution, got %v", err)
 	}
 
 	// Claim position
-	claimedCount, err := s.MarkPositionClaimed(3, "GUser1")
+	claimedCount, err := s.MarkPositionClaimed(5, user1)
 	if err != nil {
 		t.Fatalf("failed to mark claimed: %v", err)
 	}
@@ -104,7 +109,7 @@ func TestMemoryStore_Lifecycle(t *testing.T) {
 	}
 
 	// Check user positions
-	userBets, err := s.GetUserBets("GUser1")
+	userBets, err := s.GetUserBets(user1)
 	if err != nil {
 		t.Fatalf("failed to get user bets: %v", err)
 	}

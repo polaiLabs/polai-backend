@@ -10,9 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/polai/backend/internal/handlers"
-	"github.com/polai/backend/internal/indexer"
-	"github.com/polai/backend/internal/store"
+	"github.com/polaiLabs/polai-backend/internal/handlers"
+	"github.com/polaiLabs/polai-backend/internal/indexer"
+	"github.com/polaiLabs/polai-backend/internal/stellar"
+	"github.com/polaiLabs/polai-backend/internal/store"
 )
 
 func main() {
@@ -24,9 +25,21 @@ func main() {
 	databaseURL := os.Getenv("DATABASE_URL")
 	tursoAuthToken := os.Getenv("TURSO_AUTH_TOKEN")
 	contractID := os.Getenv("CONTRACT_ID")
+	stellarNetwork := os.Getenv("STELLAR_NETWORK")
+	if stellarNetwork == "" {
+		stellarNetwork = "TESTNET"
+	}
 	sorobanRPCURL := os.Getenv("SOROBAN_RPC_URL")
 	if sorobanRPCURL == "" {
 		sorobanRPCURL = "https://soroban-testnet.stellar.org"
+	}
+	horizonURL := os.Getenv("HORIZON_URL")
+	if horizonURL == "" {
+		horizonURL = "https://horizon-testnet.stellar.org"
+	}
+	collateralTokenID := os.Getenv("COLLATERAL_TOKEN_ID")
+	if collateralTokenID == "" {
+		collateralTokenID = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
 	}
 
 	var appStore store.Store
@@ -46,7 +59,15 @@ func main() {
 		appStore = store.NewMemoryStore()
 	}
 
-	api := handlers.NewAPIHandler(appStore)
+	stellarClient := stellar.NewClient(stellar.NetworkConfig{
+		Network:           stellarNetwork,
+		SorobanRPCURL:     sorobanRPCURL,
+		HorizonURL:        horizonURL,
+		ContractID:        contractID,
+		CollateralTokenID: collateralTokenID,
+	})
+
+	api := handlers.NewAPIHandler(appStore).WithStellarClient(stellarClient)
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -79,8 +100,9 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// Health check
+	// Health & Stellar network telemetry endpoints
 	mux.HandleFunc("/health", api.Health(dbDriver, contractID))
+	mux.HandleFunc("/api/stellar/network", api.StellarNetwork)
 
 	// Market endpoints
 	mux.HandleFunc("/api/markets", func(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +130,7 @@ func main() {
 		_ = server.Shutdown(shutdownCtx)
 	}()
 
-	log.Printf("Polai Backend server listening on :%s", port)
+	log.Printf("Polai Stellar Backend server listening on :%s (network=%s)", port, stellarNetwork)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Server failed to start: %v", err)
 	}

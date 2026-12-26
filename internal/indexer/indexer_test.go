@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/polai/backend/internal/models"
-	"github.com/polai/backend/internal/store"
+	"github.com/polaiLabs/polai-backend/internal/models"
+	"github.com/polaiLabs/polai-backend/internal/store"
 )
 
 // Test helper XDR encoders mirroring Stellar Soroban XDR specification.

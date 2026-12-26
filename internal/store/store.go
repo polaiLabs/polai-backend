@@ -3,7 +3,7 @@ package store
 import (
 	"errors"
 
-	"github.com/polai/backend/internal/models"
+	"github.com/polaiLabs/polai-backend/internal/models"
 )
 
 var (

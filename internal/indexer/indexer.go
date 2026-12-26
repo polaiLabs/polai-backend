@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/polai/backend/internal/models"
-	"github.com/polai/backend/internal/store"
+	"github.com/polaiLabs/polai-backend/internal/models"
+	"github.com/polaiLabs/polai-backend/internal/store"
 )
 
 type Config struct {
@@ -159,16 +159,17 @@ func (idx *SorobanIndexer) SyncOnce(ctx context.Context) error {
 		return err
 	}
 
+	latest, err := idx.fetchLatestLedger(ctx)
+	if err != nil {
+		idx.recordError(err)
+		return err
+	}
+
 	startLedger := cursor
 	if startLedger == 0 {
 		if idx.cfg.StartLedger > 0 {
 			startLedger = idx.cfg.StartLedger
 		} else {
-			latest, err := idx.fetchLatestLedger(ctx)
-			if err != nil {
-				idx.recordError(err)
-				return err
-			}
 			// Look back slightly on cold boot (~500 ledgers / ~40 min) without exceeding retention
 			if latest > 500 {
 				startLedger = latest - 500
@@ -177,6 +178,16 @@ func (idx *SorobanIndexer) SyncOnce(ctx context.Context) error {
 			}
 		}
 	} else {
+		if latest <= cursor {
+			// No new Stellar ledger has closed since last sync
+			now := time.Now().UTC()
+			idx.mu.Lock()
+			idx.lastLedger = latest
+			idx.lastSyncAt = &now
+			idx.lastError = ""
+			idx.mu.Unlock()
+			return nil
+		}
 		startLedger = cursor + 1
 	}
 
@@ -357,7 +368,7 @@ func (idx *SorobanIndexer) applyEvent(ev rpcEvent) error {
 func (idx *SorobanIndexer) handleMarketCreated(marketID uint64, val ScVal) error {
 	m := &models.Market{
 		ID:       marketID,
-		Category: "Crypto",
+		Category: "Ecosystem",
 		Outcome:  models.OutcomePending,
 	}
 
