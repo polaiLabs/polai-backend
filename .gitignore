@@ -1,0 +1,29 @@
+# Compiled binaries & build outputs
+server
+polai-backend
+*.exe
+*.out
+*.test
+
+# Local environment secrets (never commit real .env files)
+.env
+.env.*
+!.env.example
+
+# Local SQLite / libSQL databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Coverage & profiling artifacts
+coverage.out
+*.prof
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp

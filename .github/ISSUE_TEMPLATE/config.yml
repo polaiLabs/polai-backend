@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability
+    url: https://github.com/polaiLabs/polai-backend/security/advisories/new
+    about: Privately report backend, StrKey validation, or database vulnerabilities via GitHub Security Advisories.
+  - name: GitHub Discussions & Q&A
+    url: https://github.com/polaiLabs/polai-backend/discussions
+    about: Ask questions about the Soroban RPC event indexer or REST API.

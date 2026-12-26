@@ -1,5 +1,9 @@
 # Polai on Stellar — Soroban RPC Indexer & Go API
 
+[![Backend CI](https://github.com/polaiLabs/polai-backend/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/polaiLabs/polai-backend/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-fdda24.svg)](./LICENSE)
+[![Built on Stellar Soroban](https://img.shields.io/badge/Built%20on-Stellar%20Soroban-000000.svg?logo=stellar)](https://stellar.org/soroban)
+
 Real-time **Stellar Soroban** event indexing, Stellar StrKey & transaction verification, and REST API service for **Polai Prediction Markets on Stellar**.
 
 ## Architecture on Stellar
