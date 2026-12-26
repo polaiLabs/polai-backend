@@ -8,8 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/polai/backend/internal/models"
-	"github.com/polai/backend/internal/store"
+	"github.com/polaiLabs/polai-backend/internal/models"
+	"github.com/polaiLabs/polai-backend/internal/stellar"
+	"github.com/polaiLabs/polai-backend/internal/store"
 )
 
 type IndexerStatusProvider interface {
@@ -17,15 +18,18 @@ type IndexerStatusProvider interface {
 }
 
 type APIHandler struct {
-	store        store.Store
-	adminAddress string
-	indexer      IndexerStatusProvider
+	store         store.Store
+	adminAddress  string
+	indexer       IndexerStatusProvider
+	stellarClient *stellar.Client
+	verifyOnChain bool
 }
 
 func NewAPIHandler(s store.Store) *APIHandler {
 	return &APIHandler{
-		store:        s,
-		adminAddress: strings.TrimSpace(os.Getenv("ADMIN_ADDRESS")),
+		store:         s,
+		adminAddress:  strings.TrimSpace(os.Getenv("ADMIN_ADDRESS")),
+		verifyOnChain: strings.EqualFold(strings.TrimSpace(os.Getenv("VERIFY_ONCHAIN_TX")), "true"),
 	}
 }
 
@@ -36,6 +40,16 @@ func (h *APIHandler) WithAdminAddress(addr string) *APIHandler {
 
 func (h *APIHandler) WithIndexer(provider IndexerStatusProvider) *APIHandler {
 	h.indexer = provider
+	return h
+}
+
+func (h *APIHandler) WithStellarClient(client *stellar.Client) *APIHandler {
+	h.stellarClient = client
+	return h
+}
+
+func (h *APIHandler) WithOnChainVerification(enabled bool) *APIHandler {
+	h.verifyOnChain = enabled
 	return h
 }
 
@@ -54,6 +68,7 @@ func (h *APIHandler) Health(dbDriver string, contractID string) http.HandlerFunc
 		resp := map[string]interface{}{
 			"status":      "ok",
 			"service":     "polai-backend",
+			"network":     "STELLAR",
 			"db_driver":   dbDriver,
 			"contract_id": contractID,
 		}
@@ -64,6 +79,36 @@ func (h *APIHandler) Health(dbDriver string, contractID string) http.HandlerFunc
 		}
 		writeJSON(w, http.StatusOK, resp)
 	}
+}
+
+// StellarNetwork exposes live Soroban RPC health, Stellar ledger height, protocol version, and indexer sync info.
+func (h *APIHandler) StellarNetwork(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	var netInfo stellar.NetworkInfo
+	if h.stellarClient != nil {
+		netInfo = h.stellarClient.GetNetworkInfo(r.Context())
+	} else {
+		netInfo = stellar.NetworkInfo{
+			Network:           "TESTNET",
+			NetworkPassphrase: stellar.TestnetPassphrase,
+			RPCStatus:         "unconfigured",
+		}
+	}
+
+	resp := map[string]interface{}{
+		"stellar": netInfo,
+	}
+	if h.indexer != nil {
+		resp["indexer"] = h.indexer.Status()
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"data": resp,
+	})
 }
 
 func (h *APIHandler) ListMarkets(w http.ResponseWriter, r *http.Request) {
@@ -165,12 +210,15 @@ func (h *APIHandler) CreateMarket(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "title is required")
 		return
 	}
-	if req.Creator == "" {
-		writeError(w, http.StatusBadRequest, "creator is required")
+	if err := stellar.ValidateAddress(req.Creator); err != nil {
+		writeError(w, http.StatusBadRequest, "creator: "+err.Error())
 		return
 	}
 	if req.Resolver == "" {
 		req.Resolver = req.Creator
+	} else if err := stellar.ValidateAddress(req.Resolver); err != nil {
+		writeError(w, http.StatusBadRequest, "resolver: "+err.Error())
+		return
 	}
 	if req.Deadline <= 0 {
 		writeError(w, http.StatusBadRequest, "valid deadline unix timestamp is required")
@@ -201,8 +249,8 @@ func (h *APIHandler) resolveMarketByID(w http.ResponseWriter, r *http.Request, i
 	}
 
 	req.Caller = strings.TrimSpace(req.Caller)
-	if req.Caller == "" {
-		writeError(w, http.StatusBadRequest, "caller address is required")
+	if err := stellar.ValidateAddress(req.Caller); err != nil {
+		writeError(w, http.StatusBadRequest, "caller: "+err.Error())
 		return
 	}
 
@@ -272,8 +320,12 @@ func (h *APIHandler) ClaimPosition(w http.ResponseWriter, r *http.Request) {
 
 func (h *APIHandler) executeClaim(w http.ResponseWriter, req models.ClaimPositionRequest) {
 	req.User = strings.TrimSpace(req.User)
-	if req.MarketID == 0 || req.User == "" {
-		writeError(w, http.StatusBadRequest, "market_id and user address are required")
+	if req.MarketID == 0 {
+		writeError(w, http.StatusBadRequest, "market_id is required")
+		return
+	}
+	if err := stellar.ValidateAddress(req.User); err != nil {
+		writeError(w, http.StatusBadRequest, "user: "+err.Error())
 		return
 	}
 
@@ -315,9 +367,24 @@ func (h *APIHandler) RecordBet(w http.ResponseWriter, r *http.Request) {
 
 	req.User = strings.TrimSpace(req.User)
 	req.TxHash = strings.TrimSpace(req.TxHash)
-	if req.MarketID == 0 || req.User == "" || req.TxHash == "" {
-		writeError(w, http.StatusBadRequest, "market_id, user, and tx_hash are required")
+	if req.MarketID == 0 {
+		writeError(w, http.StatusBadRequest, "market_id is required")
 		return
+	}
+	if err := stellar.ValidateAddress(req.User); err != nil {
+		writeError(w, http.StatusBadRequest, "user: "+err.Error())
+		return
+	}
+	if err := stellar.ValidateTxHash(req.TxHash); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if h.verifyOnChain && h.stellarClient != nil {
+		if err := h.stellarClient.VerifyTransactionSuccess(r.Context(), req.TxHash); err != nil {
+			writeError(w, http.StatusBadRequest, "on-chain verification failed: "+err.Error())
+			return
+		}
 	}
 
 	bet, err := h.store.RecordBet(req)
@@ -345,8 +412,8 @@ func (h *APIHandler) GetUserPositions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := strings.TrimSpace(r.URL.Query().Get("user"))
-	if user == "" {
-		writeError(w, http.StatusBadRequest, "missing user address parameter")
+	if err := stellar.ValidateAddress(user); err != nil {
+		writeError(w, http.StatusBadRequest, "user: "+err.Error())
 		return
 	}
 
@@ -375,7 +442,6 @@ func WithCORS(next http.Handler) http.Handler {
 		if allowedOriginsEnv != "*" && origin != "" {
 			for _, allowed := range allowedList {
 				trimmed := strings.TrimSpace(allowed)
-				// Match exact, or with/without protocol scheme
 				if trimmed == origin ||
 					"https://"+trimmed == origin ||
 					"http://"+trimmed == origin ||
@@ -385,7 +451,6 @@ func WithCORS(next http.Handler) http.Handler {
 				}
 			}
 		} else if allowedOriginsEnv != "*" {
-			// Fallback to first configured origin if no origin header
 			allowOrigin = strings.TrimSpace(allowedList[0])
 		}
 

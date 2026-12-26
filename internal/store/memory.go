@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/polai/backend/internal/models"
+	"github.com/polaiLabs/polai-backend/internal/models"
 )
 
 type MemoryStore struct {
@@ -29,34 +29,62 @@ func NewMemoryStore() *MemoryStore {
 }
 
 func (s *MemoryStore) seedInitialMarkets() {
-	now := time.Now()
+	now := time.Now().UTC()
+	const admin = "GCBC42NQP56ZHPWYFR3GRET2B4ATHMK3UJPVP7ETVHJ73XFJVNEB24PM"
+
 	s.markets[1] = &models.Market{
 		ID:             1,
-		Creator:        "GCBC42NQP56ZHPWYFR3GRET2B4ATHMK3UJPVP7ETVHJ73XFJVNEB24PM",
-		Resolver:       "GCBC42NQP56ZHPWYFR3GRET2B4ATHMK3UJPVP7ETVHJ73XFJVNEB24PM",
-		Title:          "Will Stellar Soroban reach 50M total contract transactions in Q4?",
-		Description:    "Resolves to YES if public ledger stats report 50,000,000+ contract invocations before Dec 31.",
-		Category:       "Crypto",
-		Deadline:       now.Add(14 * 24 * time.Hour),
+		Creator:        admin,
+		Resolver:       admin,
+		Title:          "Will Stellar Soroban surpass 50M total smart contract invocations this quarter?",
+		Description:    "Resolves to YES if Stellar public ledger telemetry reports 50,000,000+ cumulative Soroban contract invocations before the deadline.",
+		Category:       "Ecosystem",
+		Deadline:       now.Add(30 * 24 * time.Hour),
 		TotalYesAmount: 68000000000,
 		TotalNoAmount:  32000000000,
 		Outcome:        models.OutcomePending,
-		CreatedAt:      now.Add(-2 * 24 * time.Hour),
+		CreatedAt:      now.Add(-48 * time.Hour),
 	}
 	s.markets[2] = &models.Market{
 		ID:             2,
-		Creator:        "GCBC42NQP56ZHPWYFR3GRET2B4ATHMK3UJPVP7ETVHJ73XFJVNEB24PM",
-		Resolver:       "GCBC42NQP56ZHPWYFR3GRET2B4ATHMK3UJPVP7ETVHJ73XFJVNEB24PM",
-		Title:          "Will OpenAI release GPT-5 before end of 2026?",
-		Description:    "Resolves to YES upon public deployment of OpenAI model titled GPT-5.",
-		Category:       "AI/Tech",
+		Creator:        admin,
+		Resolver:       admin,
+		Title:          "Will Stellar Protocol 26 activate on Mainnet before year-end?",
+		Description:    "Resolves to YES once Stellar validator quorum votes and activates Protocol 26 on the Public Global Stellar Network.",
+		Category:       "Protocol",
 		Deadline:       now.Add(60 * 24 * time.Hour),
+		TotalYesAmount: 55000000000,
+		TotalNoAmount:  45000000000,
+		Outcome:        models.OutcomePending,
+		CreatedAt:      now.Add(-36 * time.Hour),
+	}
+	s.markets[3] = &models.Market{
+		ID:             3,
+		Creator:        admin,
+		Resolver:       admin,
+		Title:          "Will Soroban DeFi TVL exceed $250M across Stellar DEX, Blend & Aquarius?",
+		Description:    "Resolves to YES if combined verified TVL across Soroban DeFi lending and AMM protocols surpasses $250M prior to deadline.",
+		Category:       "Soroban DeFi",
+		Deadline:       now.Add(45 * 24 * time.Hour),
 		TotalYesAmount: 42000000000,
 		TotalNoAmount:  58000000000,
 		Outcome:        models.OutcomePending,
-		CreatedAt:      now.Add(-1 * 24 * time.Hour),
+		CreatedAt:      now.Add(-24 * time.Hour),
 	}
-	s.nextID = 3
+	s.markets[4] = &models.Market{
+		ID:             4,
+		Creator:        admin,
+		Resolver:       admin,
+		Title:          "Will Stellar USDC & RWA anchor payment volume cross $10B quarterly?",
+		Description:    "Resolves to YES if Horizon settlement metrics record $10B+ quarterly transfer volume across Circle USDC and Stellar RWA anchors.",
+		Category:       "Anchors & RWA",
+		Deadline:       now.Add(50 * 24 * time.Hour),
+		TotalYesAmount: 74000000000,
+		TotalNoAmount:  26000000000,
+		Outcome:        models.OutcomePending,
+		CreatedAt:      now.Add(-12 * time.Hour),
+	}
+	s.nextID = 5
 }
 
 func cloneMarket(m *models.Market) *models.Market {
@@ -109,7 +137,7 @@ func (s *MemoryStore) CreateMarket(req models.CreateMarketRequest) (*models.Mark
 
 	category := req.Category
 	if category == "" {
-		category = "Crypto"
+		category = "Ecosystem"
 	}
 
 	m := &models.Market{
@@ -154,7 +182,7 @@ func (s *MemoryStore) UpsertMarketFromChain(m *models.Market) error {
 
 	cp := cloneMarket(m)
 	if cp.Category == "" {
-		cp.Category = "Crypto"
+		cp.Category = "Ecosystem"
 	}
 	if cp.Outcome == "" {
 		cp.Outcome = models.OutcomePending

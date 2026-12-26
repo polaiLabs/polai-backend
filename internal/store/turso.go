@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/polai/backend/internal/models"
+	"github.com/polaiLabs/polai-backend/internal/models"
 	_ "github.com/tursodatabase/libsql-client-go/libsql"
 )
 
@@ -164,7 +164,7 @@ func (s *TursoStore) CreateMarket(req models.CreateMarketRequest) (*models.Marke
 	now := time.Now().UTC()
 	category := req.Category
 	if category == "" {
-		category = "Crypto"
+		category = "Ecosystem"
 	}
 
 	var id uint64
@@ -210,7 +210,7 @@ func (s *TursoStore) CreateMarket(req models.CreateMarketRequest) (*models.Marke
 func (s *TursoStore) UpsertMarketFromChain(m *models.Market) error {
 	category := m.Category
 	if category == "" {
-		category = "Crypto"
+		category = "Ecosystem"
 	}
 	outcome := m.Outcome
 	if outcome == "" {

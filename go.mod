@@ -1,4 +1,4 @@
-module github.com/polai/backend
+module github.com/polaiLabs/polai-backend
 
 go 1.25.14
 
