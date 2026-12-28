@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./.github/assets/polai-logo.svg" alt="Polai on Stellar" width="64" height="64" />
+</p>
+
 # Polai on Stellar — Soroban RPC Indexer & Go API
 
 [![Backend CI](https://github.com/polaiLabs/polai-backend/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/polaiLabs/polai-backend/actions/workflows/ci.yml)

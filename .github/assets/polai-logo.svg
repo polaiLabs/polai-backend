@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Polai on Stellar Logo">
+  <rect width="512" height="512" fill="#050507"/>
+  <polygon fill="#FFFFFF" points="166,322 100,256 256,100 322,166 297,191 256,150 150,256 191,297"/>
+  <polygon fill="#FDDA24" points="346,190 412,256 256,412 190,346 215,321 256,362 362,256 321,215"/>
+  <path fill="#FDDA24" d="M 256 184 Q 264 248 328 256 Q 264 264 256 328 Q 248 264 184 256 Q 248 248 256 184 Z"/>
+</svg>
